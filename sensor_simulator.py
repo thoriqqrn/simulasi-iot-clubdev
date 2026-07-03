@@ -4,7 +4,7 @@ import time
 from datetime import datetime
 
 # ====== KONFIGURASI ======
-FIREBASE_URL = "https://YOUR-PROJECT-ID-default-rtdb.asia-southeast1.firebasedatabase.app"
+FIREBASE_URL = "https://tesclubdev-default-rtdb.asia-southeast1.firebasedatabase.app"
 
 # ====== FUNGSI SIMULASI SENSOR ======
 def baca_sensor_fake():

@@ -6,7 +6,7 @@ from datetime import datetime
 app = Flask(__name__)
 
 # ====== KONFIGURASI ======
-FIREBASE_URL = "https://YOUR-PROJECT-ID-default-rtdb.asia-southeast1.firebasedatabase.app"
+FIREBASE_URL = "https://tesclubdev-default-rtdb.asia-southeast1.firebasedatabase.app"
 
 def get_latest():
     try:
