@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClubDev IoT — Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap" />
+  <style>
+    /* ========== RESET & BASE ========== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f172a;
+      --surface:  #1e293b;
+      --surface2: #334155;
+      --border:   #334155;
+      --sky:      #38bdf8;
+      --sky-dim:  #0ea5e9;
+      --emerald:  #34d399;
+      --orange:   #fb923c;
+      --rose:     #fb7185;
+      --text:     #f1f5f9;
+      --muted:    #94a3b8;
+      --radius:   16px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ========== NAVBAR ========== */
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      height: 64px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .navbar-brand {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: var(--sky);
+    }
+
+    .navbar-brand span.dot {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      animation: pulse 2s infinite;
+    }
+
+    .navbar-brand span.dot.offline { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-size: .8rem;
+      color: var(--muted);
+      background: var(--bg);
+      padding: .35rem .75rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    #status-text { color: var(--emerald); font-weight: 600; }
+    #status-text.offline { color: var(--rose); }
+    #last-update { color: var(--muted); font-size: .75rem; }
+
+    /* ========== LAYOUT ========== */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    /* ========== GRID CARDS ========== */
+    .cards-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 2rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+      transition: transform .2s, box-shadow .2s;
+    }
+
+    .card:hover { transform: translateY(-3px); box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+
+    .card.sky::before   { background: linear-gradient(90deg, var(--sky), #818cf8); }
+    .card.green::before { background: linear-gradient(90deg, var(--emerald), var(--sky)); }
+    .card.orange::before{ background: linear-gradient(90deg, var(--orange), var(--rose)); }
+    .card.purple::before{ background: linear-gradient(90deg, #818cf8, #c084fc); }
+
+    .card-label {
+      font-size: .8rem;
+      font-weight: 500;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: .75rem;
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+    }
+
+    .card-value {
+      font-size: 3rem;
+      font-weight: 900;
+      line-height: 1;
+      margin-bottom: .3rem;
+    }
+
+    .card.sky   .card-value { color: var(--sky); }
+    .card.green .card-value { color: var(--emerald); }
+    .card.orange .card-value { color: var(--orange); }
+    .card.purple .card-value { color: #c084fc; }
+
+    .card-unit {
+      font-size: 1.2rem;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .card-sub {
+      font-size: .78rem;
+      color: var(--muted);
+      margin-top: .5rem;
+    }
+
+    .card-icon {
+      position: absolute;
+      top: 1.25rem;
+      right: 1.25rem;
+      font-size: 2.5rem;
+      opacity: .15;
+    }
+
+    /* ========== ALERT BANNER ========== */
+    #alert-banner {
+      display: none;
+      background: linear-gradient(135deg, #7f1d1d, #991b1b);
+      border: 1px solid var(--rose);
+      color: var(--rose);
+      border-radius: var(--radius);
+      padding: 1rem 1.5rem;
+      margin-bottom: 1.5rem;
+      font-weight: 600;
+      font-size: .95rem;
+      animation: shake .4s ease;
+    }
+
+    @keyframes shake {
+      0%,100%{transform:translateX(0)}
+      25%{transform:translateX(-6px)}
+      75%{transform:translateX(6px)}
+    }
+
+    /* ========== CHARTS ========== */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1.25rem;
+      margin-bottom: 2rem;
+    }
+
+    @media(max-width:900px){ .charts-row { grid-template-columns: 1fr; } }
+
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+
+    .chart-title {
+      font-size: .85rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+
+    .chart-title .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--sky);
+    }
+
+    /* ========== GAUGE ========== */
+    .gauge-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: .5rem;
+    }
+
+    .gauge-circle {
+      position: relative;
+      width: 160px;
+      height: 160px;
+    }
+
+    .gauge-circle svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .gauge-track { fill: none; stroke: var(--surface2); stroke-width: 14; }
+    .gauge-fill  {
+      fill: none;
+      stroke: var(--sky);
+      stroke-width: 14;
+      stroke-linecap: round;
+      stroke-dasharray: 440;
+      stroke-dashoffset: 440;
+      transition: stroke-dashoffset 1s ease;
+    }
+
+    .gauge-fill.green  { stroke: var(--emerald); }
+    .gauge-fill.orange { stroke: var(--orange); }
+    .gauge-fill.red    { stroke: var(--rose); }
+
+    .gauge-label {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .gauge-label .val { font-size: 1.8rem; font-weight: 900; color: var(--text); }
+    .gauge-label .unit { font-size: .75rem; color: var(--muted); }
+
+    .gauge-name { font-size: .85rem; color: var(--muted); font-weight: 500; margin-top: .5rem; }
+
+    /* ========== TABLE ========== */
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      overflow: hidden;
+    }
+
+    .table-title {
+      font-size: .85rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      margin-bottom: 1rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .85rem;
+    }
+
+    thead tr { border-bottom: 1px solid var(--border); }
+    thead th {
+      text-align: left;
+      padding: .6rem .75rem;
+      color: var(--muted);
+      font-weight: 500;
+      font-size: .78rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(51,65,85,.5);
+      transition: background .15s;
+    }
+
+    tbody tr:hover { background: rgba(56,189,248,.05); }
+    tbody tr:last-child { border-bottom: none; }
+
+    tbody td {
+      padding: .65rem .75rem;
+      color: var(--text);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: .15rem .5rem;
+      border-radius: 999px;
+      font-size: .72rem;
+      font-weight: 600;
+    }
+
+    .badge.hot  { background: rgba(251,113,133,.15); color: var(--rose); }
+    .badge.warm { background: rgba(251,146,60,.15); color: var(--orange); }
+    .badge.cool { background: rgba(52,211,153,.15); color: var(--emerald); }
+
+    /* ========== FOOTER ========== */
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: .8rem;
+      padding: 2rem;
+      border-top: 1px solid var(--border);
+      margin-top: 1rem;
+    }
+
+    /* ========== PULSE ANIM ========== */
+    @keyframes pulse {
+      0%,100%{ opacity:1; transform:scale(1); }
+      50%{ opacity:.5; transform:scale(1.4); }
+    }
+
+    /* ========== LOADING SKELETON ========== */
+    .skeleton {
+      background: linear-gradient(90deg, var(--surface) 25%, var(--surface2) 50%, var(--surface) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 8px;
+      height: 3rem;
+      width: 80%;
+    }
+
+    @keyframes shimmer {
+      0%{ background-position: 200% 0; }
+      100%{ background-position: -200% 0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+  <div class="navbar-brand">
+    <span class="dot" id="dot"></span>
+    ClubDev IoT &mdash; Dashboard
+  </div>
+  <div style="display:flex; align-items:center; gap:1rem;">
+    <span id="last-update">Menunggu data...</span>
+    <div class="status-badge">
+      🔗 Firebase: <span id="status-text">Connecting...</span>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- ALERT -->
+  <div id="alert-banner">🚨 <span id="alert-msg"></span></div>
+
+  <!-- METRIC CARDS -->
+  <div class="cards-row">
+    <div class="card sky">
+      <span class="card-icon">🌡️</span>
+      <div class="card-label">🌡️ Suhu</div>
+      <div class="card-value" id="val-temp">--<span class="card-unit">°C</span></div>
+      <div class="card-sub" id="sub-temp">Menunggu data sensor...</div>
+    </div>
+    <div class="card green">
+      <span class="card-icon">💧</span>
+      <div class="card-label">💧 Kelembaban</div>
+      <div class="card-value" id="val-hum">--<span class="card-unit">%</span></div>
+      <div class="card-sub" id="sub-hum">Menunggu data sensor...</div>
+    </div>
+    <div class="card orange">
+      <span class="card-icon">📡</span>
+      <div class="card-label">📡 Device</div>
+      <div class="card-value" style="font-size:1.4rem; padding-top:.6rem;" id="val-device">--</div>
+      <div class="card-sub" id="sub-device">Sumber data</div>
+    </div>
+    <div class="card purple">
+      <span class="card-icon">🕐</span>
+      <div class="card-label">🕐 Update Terakhir</div>
+      <div class="card-value" style="font-size:1.1rem; padding-top:.6rem;" id="val-time">--</div>
+      <div class="card-sub">Auto-refresh tiap 3 detik</div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div class="charts-row">
+    <!-- Line Chart -->
+    <div class="chart-card">
+      <div class="chart-title"><span class="dot"></span> Riwayat Suhu &amp; Kelembaban (20 data terakhir)</div>
+      <canvas id="lineChart" height="220"></canvas>
+    </div>
+
+    <!-- Gauge -->
+    <div class="chart-card">
+      <div class="chart-title"><span class="dot"></span> Gauge Suhu</div>
+      <div class="gauge-wrap">
+        <div class="gauge-circle">
+          <svg viewBox="0 0 160 160">
+            <circle class="gauge-track" cx="80" cy="80" r="70"/>
+            <circle class="gauge-fill" id="gauge-fill" cx="80" cy="80" r="70"/>
+          </svg>
+          <div class="gauge-label">
+            <div class="val" id="gauge-val">--</div>
+            <div class="unit">°C</div>
+          </div>
+        </div>
+        <div class="gauge-name" id="gauge-status">Menunggu data...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY TABLE -->
+  <div class="table-card">
+    <div class="table-title">📋 Riwayat Pembacaan Sensor</div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Timestamp</th>
+          <th>Suhu (°C)</th>
+          <th>Kelembaban (%)</th>
+          <th>Device</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="history-table">
+        <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:2rem;">Memuat data...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<footer>ClubDev IoT &mdash; Pertemuan 2 &nbsp;|&nbsp; Powered by Flask + Firebase Realtime DB &nbsp;|&nbsp; 2026</footer>
+
+<script>
+  // ========== CHART SETUP ==========
+  const ctx = document.getElementById('lineChart').getContext('2d');
+  const lineChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: 'Suhu (°C)',
+          data: [],
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56,189,248,.1)',
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.4,
+          pointBackgroundColor: '#38bdf8',
+          pointRadius: 4,
+          pointHoverRadius: 6
+        },
+        {
+          label: 'Kelembaban (%)',
+          data: [],
+          borderColor: '#34d399',
+          backgroundColor: 'rgba(52,211,153,.08)',
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.4,
+          pointBackgroundColor: '#34d399',
+          pointRadius: 4,
+          pointHoverRadius: 6
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          labels: { color: '#94a3b8', font: { family: 'Inter', size: 12 }, boxWidth: 12 }
+        },
+        tooltip: {
+          backgroundColor: '#1e293b',
+          borderColor: '#334155',
+          borderWidth: 1,
+          titleColor: '#f1f5f9',
+          bodyColor: '#94a3b8'
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#475569', maxTicksLimit: 8, font: { size: 11 } },
+          grid: { color: 'rgba(51,65,85,.5)' }
+        },
+        y: {
+          ticks: { color: '#475569', font: { size: 11 } },
+          grid: { color: 'rgba(51,65,85,.5)' }
+        }
+      }
+    }
+  });
+
+  // ========== GAUGE HELPER ==========
+  const CIRCUMFERENCE = 2 * Math.PI * 70; // ≈ 440
+  function setGauge(temp) {
+    const fill = document.getElementById('gauge-fill');
+    const gVal = document.getElementById('gauge-val');
+    const gStatus = document.getElementById('gauge-status');
+
+    const min = 20, max = 45;
+    const pct = Math.min(Math.max((temp - min) / (max - min), 0), 1);
+    const offset = CIRCUMFERENCE * (1 - pct);
+    fill.style.strokeDashoffset = offset;
+    fill.style.strokeDasharray = CIRCUMFERENCE;
+    gVal.textContent = temp;
+
+    fill.className = 'gauge-fill';
+    if (temp >= 35)      { fill.classList.add('red');    gStatus.textContent = '🔴 Panas! Waspada'; gStatus.style.color = '#fb7185'; }
+    else if (temp >= 30) { fill.classList.add('orange'); gStatus.textContent = '🟠 Hangat — Normal tinggi'; gStatus.style.color = '#fb923c'; }
+    else                 { fill.classList.add('green');  gStatus.textContent = '🟢 Aman — Suhu Normal'; gStatus.style.color = '#34d399'; }
+  }
+
+  // ========== ALERT ==========
+  function checkAlert(temp) {
+    const banner = document.getElementById('alert-banner');
+    const msg = document.getElementById('alert-msg');
+    if (temp >= 35) {
+      msg.textContent = `Suhu ${temp}°C melebihi batas aman! Periksa ruangan segera.`;
+      banner.style.display = 'block';
+    } else {
+      banner.style.display = 'none';
+    }
+  }
+
+  // ========== FETCH LATEST ==========
+  async function fetchLatest() {
+    try {
+      const res = await fetch('/api/latest');
+      const json = await res.json();
+      if (json.status === 'ok' && json.data) {
+        const d = json.data;
+        const temp = parseFloat(d.temperature) || 0;
+        const hum  = parseFloat(d.humidity) || 0;
+
+        // Update cards
+        document.getElementById('val-temp').innerHTML = `${temp}<span class="card-unit">°C</span>`;
+        document.getElementById('val-hum').innerHTML  = `${hum}<span class="card-unit">%</span>`;
+        document.getElementById('val-device').textContent = d.device || 'N/A';
+        
+        const ts = d.timestamp ? new Date(d.timestamp).toLocaleTimeString('id-ID') : '--';
+        document.getElementById('val-time').textContent = ts;
+
+        // Sub text
+        document.getElementById('sub-temp').textContent = temp >= 35 ? '⚠️ Di atas batas normal' : temp >= 30 ? '🌤️ Hangat' : '✅ Normal';
+        document.getElementById('sub-hum').textContent  = hum >= 80 ? '💦 Sangat lembab' : hum >= 60 ? '💧 Cukup lembab' : '🌵 Kering';
+
+        // Last update
+        document.getElementById('last-update').textContent = `Update: ${new Date().toLocaleTimeString('id-ID')}`;
+
+        setGauge(temp);
+        checkAlert(temp);
+      }
+    } catch(e) { console.error('fetchLatest error:', e); }
+  }
+
+  // ========== FETCH HISTORY ==========
+  async function fetchHistory() {
+    try {
+      const res = await fetch('/api/history');
+      const json = await res.json();
+      if (json.status === 'ok' && json.data.length > 0) {
+        const items = json.data;
+
+        // Update chart
+        const labels = items.map(d => new Date(d.timestamp).toLocaleTimeString('id-ID'));
+        lineChart.data.labels = labels;
+        lineChart.data.datasets[0].data = items.map(d => d.temperature);
+        lineChart.data.datasets[1].data = items.map(d => d.humidity);
+        lineChart.update('active');
+
+        // Update table (reversed — newest first)
+        const tbody = document.getElementById('history-table');
+        tbody.innerHTML = '';
+        [...items].reverse().forEach((d, i) => {
+          const temp = parseFloat(d.temperature);
+          let badge = 'cool', label = 'Normal';
+          if (temp >= 35)      { badge = 'hot';  label = 'Panas'; }
+          else if (temp >= 30) { badge = 'warm'; label = 'Hangat'; }
+
+          const ts = new Date(d.timestamp).toLocaleString('id-ID');
+          tbody.innerHTML += `
+            <tr>
+              <td style="color:var(--muted)">${items.length - i}</td>
+              <td>${ts}</td>
+              <td><strong style="color:var(--sky)">${temp}°C</strong></td>
+              <td><strong style="color:var(--emerald)">${d.humidity}%</strong></td>
+              <td style="color:var(--muted)">${d.device || 'N/A'}</td>
+              <td><span class="badge ${badge}">${label}</span></td>
+            </tr>`;
+        });
+      }
+    } catch(e) { console.error('fetchHistory error:', e); }
+  }
+
+  // ========== CHECK STATUS ==========
+  async function checkStatus() {
+    try {
+      const res  = await fetch('/api/status');
+      const json = await res.json();
+      const dot  = document.getElementById('dot');
+      const txt  = document.getElementById('status-text');
+      if (json.online) {
+        dot.className = 'dot';
+        txt.className = '';
+        txt.textContent = 'Online';
+      } else {
+        dot.className = 'dot offline';
+        txt.className = 'offline';
+        txt.textContent = 'Offline';
+      }
+    } catch { 
+      document.getElementById('status-text').textContent = 'Error';
+    }
+  }
+
+  // ========== INIT ==========
+  async function init() {
+    await checkStatus();
+    await fetchLatest();
+    await fetchHistory();
+  }
+
+  init();
+  setInterval(fetchLatest, 3000);
+  setInterval(fetchHistory, 5000);
+  setInterval(checkStatus, 10000);
+</script>
+</body>
+</html>
